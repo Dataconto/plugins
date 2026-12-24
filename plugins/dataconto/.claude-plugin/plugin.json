@@ -1,0 +1,10 @@
+{
+  "name": "dataconto",
+  "version": "0.1.0",
+  "description": "See what your private code could earn from AI labs. Check measures your projects on your computer and gives an estimate for each.",
+  "author": { "name": "Dataconto", "email": "contact@dataconto.com", "url": "https://dataconto.com" },
+  "homepage": "https://dataconto.com/code/check",
+  "repository": "https://github.com/Dataconto/plugins",
+  "license": "MIT",
+  "keywords": ["code licensing", "private code", "git history", "AI labs", "estimate"]
+}

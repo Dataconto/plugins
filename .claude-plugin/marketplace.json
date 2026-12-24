@@ -1,0 +1,14 @@
+{
+  "name": "dataconto",
+  "owner": { "name": "Dataconto", "email": "contact@dataconto.com" },
+  "metadata": { "description": "See what your private code could earn from AI labs." },
+  "plugins": [
+    {
+      "name": "dataconto",
+      "source": "./plugins/dataconto",
+      "description": "See what your private code could earn from AI labs. Check measures your projects on your computer and gives an estimate for each.",
+      "category": "productivity",
+      "homepage": "https://dataconto.com/code/check"
+    }
+  ]
+}
