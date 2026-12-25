@@ -114,9 +114,14 @@ export function projectList(sessionDirs, added = []) {
 
 // ---------- measuring ----------
 
+// A person can be called Claude, Jules or Devin, so a name alone never marks a tool: the address has to be a tool's own, or
+// the name has to be one only a tool uses ("Claude Code", "Devin AI", "copilot-swe-agent[bot]").
 const TOOL = "claude|anthropic|copilot|cursor|cursoragent|codex|openai|chatgpt|devin|aider|gemini|jules|windsurf|codeium|openhands|sweep|amazon q|tabnine|replit agent|lovable|bolt\\.new|v0";
-const AI_TRAILER = new RegExp(`^co-authored-by:.*\\b(${TOOL})\\b`, "im");
-const AI_AUTHOR = new RegExp(`\\b(${TOOL})\\b.*(\\[bot\\]|agent|noreply)|\\(aider\\)|noreply@anthropic\\.com|cursoragent@|devin-ai-integration|copilot-swe-agent`, "i");
+const TOOL_EMAIL = /@anthropic\.com$|^cursoragent@|@cursor\.(com|sh)$|devin-ai-integration|@devin\.ai$|\+copilot@users\.noreply\.github\.com$|copilot-swe-agent|@openai\.com$|^codex@|aider|google-labs-jules|@codeium\.com$|@windsurf\.com$|openhands|@all-hands\.dev$|sweep-ai|amazon-q|@tabnine\.com$|@replit\.com$|@lovable\.dev$|@bolt\.new$|@v0\.(dev|app)$/i;
+const TOOL_NAME = new RegExp(`^(claude (code|opus|sonnet|haiku|fable|\\d)[\\w .()-]*|devin ai|cursor ?agent|(github )?copilot|(openai )?codex|chatgpt|gemini( cli| code assist)?|windsurf|codeium|openhands|sweep ai|amazon q( developer)?|tabnine|replit agent|lovable|bolt\\.new|v0)$|\\(aider\\)$|\\b(${TOOL})\\b.*\\[bot\\]`, "i");
+const isTool = (name, email) => TOOL_EMAIL.test(email.trim()) || TOOL_NAME.test(name.trim());
+const CO_AUTHOR = /^co-authored-by:\s*([^<\n]*?)\s*<([^>\n]*)>/gim;
+const coAuthoredByTool = (body) => [...body.matchAll(CO_AUTHOR)].some((m) => isTool(m[1], m[2]));
 const AI_BODY = /generated (with|by) \[?(claude|codex|cursor|copilot|aider|gemini|devin)|^aider: |\u{1F916} generated/imu;
 const BOT = /\[bot\]|dependabot|renovate|github-actions|greenkeeper|snyk-bot|semantic-release/i;
 
@@ -136,8 +141,8 @@ export function commitFacts(repo) {
     if (t > 1104537600) { first = Math.min(first, t); last = Math.max(last, t); }
     if (t < Y2025) before++;
     const who = `${name} <${email}>`;
-    const byTool = AI_AUTHOR.test(who);
-    if (byTool || AI_TRAILER.test(body) || AI_BODY.test(body)) ai++;
+    const byTool = isTool(name, email);
+    if (byTool || coAuthoredByTool(body) || AI_BODY.test(body)) ai++;
     // One person with two addresses, or two names on one address, counts once.
     if (!byTool && !BOT.test(who)) join(`e:${email.toLowerCase()}`, `n:${name.trim().toLowerCase()}`);
   }
@@ -145,6 +150,25 @@ export function commitFacts(repo) {
   const year = (t) => (Number.isFinite(t) && t ? new Date(t * 1000).getUTCFullYear() : null);
   const pct = (n) => (commits ? Math.round((n / commits) * 100) : 0);
   return { commits, people, firstYear: year(first), lastYear: year(last), before: pct(before), ai: pct(ai) };
+}
+
+/** The first commits and the checked-out commit of a repository. Two copies of one repository share them. */
+function ends(folder) {
+  try { return { roots: git(folder, ["rev-list", "--max-parents=0", "--all"]).split("\n").filter(Boolean).sort().join(" "), head: git(folder, ["rev-parse", "--verify", "-q", "HEAD"]).trim() }; } catch { return null; }
+}
+const holds = (folder, sha) => { try { git(folder, ["cat-file", "-e", `${sha}^{commit}`]); return true; } catch { return false; } };
+
+/** Leaves out a second copy of a repository, so its code is counted and priced once. The copy with more commits stays. */
+export function withoutCopies(projects) {
+  const kept = [];
+  const seen = new Map();
+  for (const p of projects.slice().sort((a, b) => b.commits - a.commits)) {
+    const e = p.commits ? ends(p.folder) : null;
+    if (e?.roots && e.head && (seen.get(e.roots) ?? []).some((folder) => holds(folder, e.head))) continue;
+    if (e?.roots) seen.set(e.roots, [...(seen.get(e.roots) ?? []), p.folder]);
+    kept.push(p);
+  }
+  return projects.filter((p) => kept.includes(p));
 }
 
 /** One project's numbers. `measured` is false when git or the disk gave an error, and the row then shows no estimate. */

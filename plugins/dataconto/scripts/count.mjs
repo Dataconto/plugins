@@ -44,7 +44,8 @@ function longLine(buf, start, end) {
 }
 
 export function git(repo, args, options = {}) {
-  const res = spawnSync("git", ["-C", repo, ...args], { maxBuffer: MAX_BUFFER, encoding: "utf8", timeout: 300000, windowsHide: true, ...options });
+  // GIT_NO_LAZY_FETCH: a repository cloned without its files stays that way. Git would otherwise download them to answer.
+  const res = spawnSync("git", ["-C", repo, ...args], { maxBuffer: MAX_BUFFER, encoding: "utf8", timeout: 300000, windowsHide: true, env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" }, ...options });
   if (res.error) throw new Error(`git ${args[0]} failed: ${res.error.message}`);
   if (res.status !== 0) throw new Error(`git ${args[0]} exited ${res.status}: ${String(res.stderr || "").trim().slice(0, 200)}`);
   return res.stdout;

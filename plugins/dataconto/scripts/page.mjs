@@ -26,6 +26,7 @@ label.q{display:block;font-weight:600;margin:16px 0 6px}
 .fld{border:1px solid var(--line);border-radius:7px;padding:9px 12px;margin:6px 0 12px;background:var(--card);overflow-wrap:anywhere}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px;border-radius:7px;border:0;background:var(--code);color:var(--on);font:600 16px inherit;font-family:inherit;cursor:pointer;text-decoration:none}
 .link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.chk input{width:18px;height:18px;flex:none}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
 .opts label:has(:checked){border-color:var(--code)}

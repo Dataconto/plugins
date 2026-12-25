@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { check, readArgs } from "../plugins/dataconto/scripts/check.mjs";
 import { classOf, countRepo, valueUsd } from "../plugins/dataconto/scripts/count.mjs";
-import { commitFacts, projectList, repoOf, totals } from "../plugins/dataconto/scripts/projects.mjs";
+import { commitFacts, projectList, repoOf, totals, withoutCopies } from "../plugins/dataconto/scripts/projects.mjs";
 import { prepareHtml } from "../plugins/dataconto/scripts/prepare.mjs";
 import { reportHtml } from "../plugins/dataconto/scripts/report.mjs";
 
@@ -112,4 +112,38 @@ test("a project name can't break out of either page", () => {
 test("arguments", () => {
   const a = readArgs(["--add", "one", "--add", "two", "--only-added"]);
   assert.deepEqual([a.added, a.onlyAdded], [["one", "two"], true]);
+});
+
+test("a person called Claude, Jules or Devin is a person", () => {
+  const r = repo("people");
+  commit(r, "a.js", "let a = 1;\n", { date: "2021-01-01T10:00:00Z", name: "Claude Martin", email: "123+cmartin@users.noreply.github.com" });
+  commit(r, "a.js", "let a = 2;\n", { date: "2021-02-01T10:00:00Z", message: "pairing\n\nCo-authored-by: Jules Bernard <jules@acme.fr>" });
+  commit(r, "a.js", "let a = 3;\n", { date: "2021-03-01T10:00:00Z", message: "pairing\n\nCo-authored-by: Devin Brown <devin@acme.com>" });
+  assert.deepEqual(commitFacts(r), { commits: 3, people: 2, firstYear: 2021, lastYear: 2021, before: 100, ai: 0 });
+  const t = repo("tools");
+  commit(t, "a.js", "let a = 1;\n", { date: "2026-01-01T10:00:00Z", name: "Cursor Agent", email: "cursoragent@cursor.com" });
+  commit(t, "a.js", "let a = 2;\n", { date: "2026-01-02T10:00:00Z", name: "copilot-swe-agent[bot]", email: "198982749+Copilot@users.noreply.github.com" });
+  commit(t, "a.js", "let a = 3;\n", { date: "2026-01-03T10:00:00Z", message: "x\n\nCo-authored-by: Claude Opus 4.5 <noreply@anthropic.com>" });
+  commit(t, "a.js", "let a = 4;\n", { date: "2026-01-04T10:00:00Z", message: "x\n\nCo-authored-by: Ada <ada@example.com>\nCo-authored-by: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>" });
+  commit(t, "a.js", "let a = 5;\n", { date: "2026-01-05T10:00:00Z" });
+  assert.equal(commitFacts(t).ai, 80);
+  assert.equal(commitFacts(t).people, 1);
+});
+
+test("a second copy of a repository is left out, and a project built on it stays", async () => {
+  const dir = tmp("copies");
+  const copy = path.join(dir, "copy");
+  const grown = path.join(dir, "grown");
+  for (const to of [copy, grown]) assert.equal(spawnSync("git", ["clone", "-q", old, to], { env: { ...process.env, GIT_CONFIG_GLOBAL: noConfig, GIT_CONFIG_NOSYSTEM: "1" } }).status, 0);
+  commit(grown, "src/more.ts", "export const b = 1;\n", { date: "2024-03-01T10:00:00Z" });
+  const kept = withoutCopies([old, copy, grown].map((folder) => ({ folder, commits: commitFacts(folder).commits })));
+  assert.deepEqual(kept.map((p) => p.folder), [grown]);
+  const apart = withoutCopies([old, agent].map((folder) => ({ folder, commits: 3 })));
+  assert.equal(apart.length, 2);
+});
+
+test("the report asks whether a project was public, and words a small total plainly", () => {
+  const html = reportHtml([{ name: "x", folder: "/x", commits: 1, people: 1, firstYear: 2020, lastYear: 2020, before: 100, ai: 0, source: 10, history: 0, measured: true }]);
+  assert.ok(html.includes("It was public at some point") && html.includes("never public"));
+  assert.ok(!html.includes("status=live"));
 });

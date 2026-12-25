@@ -54,20 +54,21 @@ The report has one link, to the form on dataconto.com. The link holds totals for
 
 ## How a project gets its verdict
 
-You choose who owns each project. Git answers the rest.
+You choose who owns each project and tick the ones that were ever public. Git answers the rest.
 
 | What the report sees | What it says |
 |---|---|
 | Yours, and most commits are from before 2025 | Possible fit |
 | Yours, and most commits are from 2025 or later | Unclear fit |
 | Yours, and most commits name an AI tool | Unlikely fit |
+| Yours, and you tick that it was public at some point | Unlikely fit |
 | A client's, an employer's or someone else's | Not yours to license |
 
 A commit names an AI tool when a tool is its author or co-author, or its message carries a tool's mark. Commits don't always name the tool, so Prepare also asks.
 
 ## How the estimate is made
 
-The estimate is tokens multiplied by Pangea's published rates: $100 per million tokens of code and $40 per million tokens of commit history. Tokens are counted the way pre.dev's public script counts them: code files in full, docs and data up to 10 times the code, and dependencies, build output and minified files left out. The company that licenses your code sets the final price.
+The estimate is tokens multiplied by Pangea's published rates: $100 per million tokens of code and $40 per million tokens of commit history. Tokens are counted the way pre.dev's public script counts them: code files in full, docs and data up to 10 times the code, and dependencies, build output and minified files left out. Two copies of one repository count once. The company that licenses your code sets the final price.
 
 ## Run the tests
 

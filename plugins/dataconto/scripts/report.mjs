@@ -18,12 +18,15 @@ const P=DATA.projects.slice().sort((a,b)=>worth(b)-worth(a));
 const O={unsure:"Not sure",company:"My company's",own:"Mine",client:"A client's or employer's",other:"Someone else's"};
 const KEY="dataconto-check-owners";
 const own=load(KEY)||{};
+const PUB="dataconto-check-public";
+const pub=load(PUB)||{};
 const owner=(p)=>O[own[p.folder]]?own[p.folder]:"unsure";
 function worth(p){return p.source/1e6*DATA.rates.source+p.history/1e6*DATA.rates.history}
 function judge(p){
   const o=owner(p);
   if(o==="unsure")return["","x","Choose an owner to see if it fits."];
   if(o==="client"||o==="other")return["Not yours to license","x","Only the owner can agree to license it."];
+  if(pub[p.folder])return["Unlikely fit","x","AI labs license code that was never public."];
   if(!p.measured)return["","x","This project couldn't be measured."];
   if(p.ai>50)return["Unlikely fit","x","Most commits name an AI tool. AI labs want code written by people."];
   if(!p.commits)return["Unclear fit","w","This estimate covers the code. The project has no commit history."];
@@ -48,18 +51,20 @@ const query=(o)=>Object.entries(o).filter(([,v])=>v).map(([k,v])=>k+"="+encodeUR
 function draw(focus){
   const g=P.filter(fits),left=P.filter((p)=>owner(p)==="unsure").length;
   const theirs=P.filter((p)=>owner(p)==="client"),notMine=P.every((p)=>["client","other"].includes(owner(p)));
-  $("head").textContent=g.length?(g.length===1?"1 project":g.length+" projects")+" could earn about "+usd(sum(g,worth)):left?"We found "+pl(P.length,"project")+" on this computer":notMine?"Only the owner can license these projects":"None of these projects is likely to fit today";
+  const total=sum(g,worth);
+  $("head").textContent=g.length?(g.length===1?"1 project":g.length+" projects")+" could earn "+(total<1?"":"about ")+usd(total):left?"We found "+pl(P.length,"project")+" on this computer":notMine?"Only the owner can license these projects":"None of these projects is likely to fit today";
   $("sub").textContent=g.length?"Estimated at Pangea's published rates for code and commit history. The company that licenses it sets the final price.":left?"Choose who owns each one to see what it could earn.":notMine&&theirs.length?"Send them the totals, and they can see which AI companies fit.":"";
   $("sub").hidden=!$("sub").textContent;
   $("rows").innerHTML=P.map((p,i)=>{
     const j=judge(p);
     const facts=p.commits?(p.firstYear?"Since "+p.firstYear+". ":"")+pl(p.commits,"commit")+" by "+ppl(Math.max(1,p.people))+".":"No commit history.";
-    return '<div class="pr"><div><span class="name">'+esc(p.name)+"</span> "+(j[0]?'<span class="tag '+j[1]+'">'+j[0]+"</span>":"")+'<p class="sm mut">'+facts+'</p><p class="sm">'+j[2]+'</p></div><div><select id="o'+i+'" data-i="'+i+'" aria-label="Who owns '+esc(p.name)+'?">'+Object.entries(O).map(([k,v])=>'<option value="'+k+'"'+(k===owner(p)?" selected":"")+">"+v+"</option>").join("")+'</select></div><div class="amt">'+(fits(p)?usd(worth(p)):"")+"</div></div>";
+    return '<div class="pr"><div><span class="name">'+esc(p.name)+"</span> "+(j[0]?'<span class="tag '+j[1]+'">'+j[0]+"</span>":"")+'<p class="sm mut">'+facts+'</p><p class="sm">'+j[2]+'</p></div><div><select id="o'+i+'" data-i="'+i+'" aria-label="Who owns '+esc(p.name)+'?">'+Object.entries(O).map(([k,v])=>'<option value="'+k+'"'+(k===owner(p)?" selected":"")+">"+v+"</option>").join("")+'</select><label class="chk sm"><input type="checkbox" data-pub="'+i+'" id="b'+i+'"'+(pub[p.folder]?" checked":"")+'> It was public at some point</label></div><div class="amt">'+(fits(p)?usd(worth(p)):"")+"</div></div>";
   }).join("");
   let next="";
   if(g.length){
     const n=numbers(g),company=g.some((p)=>owner(p)==="company");
-    const url=DATA.site+"/sell?owns=private_code&status="+(company?"live":"individual")+"#"+query({check:1,...n});
+    // A company can be running or closed, and git can't tell, so the form asks.
+    const url=DATA.site+"/sell?owns=private_code"+(company?"":"&status=individual")+"#"+query({check:1,...n});
     next='<div class="res"><h2>See which AI companies fit</h2><p class="sm">These numbers go into our form. You can remove them before you send it.</p><div class="fld sm">'+sentence(n,true)+'</div><a class="btn" href="'+url+'" target="_blank" rel="noopener">Open the form on dataconto.com</a></div>';
   }else if(!left&&notMine&&theirs.length){
     const n=numbers(theirs);
@@ -72,6 +77,8 @@ function draw(focus){
   if(focus)($(focus)||$("head")).focus();
 }
 document.addEventListener("change",(e)=>{
+  const b=e.target.dataset.pub;
+  if(b!==undefined){pub[P[b].folder]=e.target.checked;save(PUB,pub);draw(e.target.id);return}
   const i=e.target.dataset.i;
   if(i===undefined)return;
   own[P[i].folder]=e.target.value;save(KEY,own);draw(e.target.id);

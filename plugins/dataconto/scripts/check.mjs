@@ -14,7 +14,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { measure, named, projectList, sessionFolders, totals } from "./projects.mjs";
+import { measure, named, projectList, sessionFolders, totals, withoutCopies } from "./projects.mjs";
 import { reportHtml } from "./report.mjs";
 
 export function readArgs(argv) {
@@ -39,7 +39,7 @@ export async function check({ home, added = [], onlyAdded = false }, progress = 
   const kept = [...new Set([...(readCache(home)?.added ?? []), ...added.map((a) => path.resolve(a))])];
   const list = projectList(onlyAdded ? [] : await sessionFolders(home), kept);
   const projects = list.map((p, i) => { progress(i + 1, list.length); return measure(p); });
-  return { checkedAt: Date.now(), added: kept, projects: named(projects) };
+  return { checkedAt: Date.now(), added: kept, projects: named(withoutCopies(projects)) };
 }
 
 const isRun = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
